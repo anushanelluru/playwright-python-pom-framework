@@ -13,7 +13,12 @@ class SearchResultsPage(BasePage):
 
     # Selectors
     SEARCH_RESULT_CARDS = "div[data-component-type='s-search-result']"
-    PRODUCT_TITLE_LINKS = "div[data-component-type='s-search-result'] h2 a, [data-cy='title-recipe'] h2 a"
+    PRODUCT_TITLE_LINKS = (
+        "div[data-component-type='s-search-result'] a:has(h2), "
+        "div[data-component-type='s-search-result'] h2 a, "
+        "[data-cy='title-recipe'] a:has(h2), "
+        "[data-cy='title-recipe'] h2 a"
+    )
     RESULTS_INFO_BAR = "span[data-component-type='s-result-info-bar'], h1.a-size-base"
 
     def __init__(self, page: Page):

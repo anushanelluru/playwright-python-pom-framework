@@ -1,5 +1,4 @@
 import logging
-from typing import List
 from playwright.sync_api import Page, Locator, expect
 from utils.config_reader import ConfigReader
 

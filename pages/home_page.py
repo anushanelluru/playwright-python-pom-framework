@@ -1,5 +1,5 @@
 import logging
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page
 from base.base_page import BasePage
 from pages.search_results_page import SearchResultsPage
 

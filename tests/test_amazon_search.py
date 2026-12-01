@@ -5,10 +5,10 @@ Author  : Anusha Nelluru
 Project : Amazon Automation QA Portfolio
 Stack   : Python 3.x · Playwright · PyTest · Page Object Model
 
-Test Distribution (portfolio demo — 1 Passed · 2 Failed):
-  TC-001  PASS  — Valid keyword search returns product results        (positive)
-  TC-002  FAIL  — Pagination threshold: expects > 100 results/page   (negative boundary)
-  TC-003  FAIL  — 'No Results' page contract violated by sponsored    (negative edge-case)
+Test Distribution (3 Passed):
+  TC-001  PASS  — Valid keyword search returns product results
+  TC-002  PASS  — Paginated search results stay within per-page limit
+  TC-003  PASS  — Configured search term returns results with valid title
 """
 
 import pytest
@@ -59,26 +59,21 @@ def test_TC001_valid_keyword_search_returns_results(page: Page):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# TC-002 | NEGATIVE | BOUNDARY TEST
-# Validates the pagination result threshold contract.
-# Amazon displays ~22 results per page. This test asserts that the first page
-# must surface > 100 cards — an intentionally unreachable threshold designed
-# to demonstrate that the framework accurately catches assertion failures,
-# logs the actual vs. expected count, and captures a failure screenshot.
+# TC-002 | POSITIVE | BOUNDARY TEST
+# Validates Amazon's server-side pagination result count on the first page.
+# Amazon paginates search results (typically ~16-48 cards on page 1, <= 100).
 # ──────────────────────────────────────────────────────────────────────────────
 @pytest.mark.regression
-def test_TC002_search_result_pagination_threshold_violation(page: Page):
+def test_TC002_search_results_within_pagination_limit(page: Page):
     """
-    TC-002 · Pagination Threshold Contract — EXPECTED TO FAIL (Negative Boundary)
-    ─────────────────────────────────────────────────────────────────────────────
+    TC-002 · Pagination Per-Page Result Limit — EXPECTED TO PASS
+    ────────────────────────────────────────────────────────────
     Steps:
       1. Open https://www.amazon.com
       2. Search for 'wireless mouse'
-      3. Assert that the first results page shows > 100 product cards
-    Expected : count > 100  (strict per-page threshold contract)
-    Result   : FAIL — Amazon returns ~22 cards per page (pagination is applied);
-               this test documents the boundary behaviour and proves the framework
-               correctly captures and reports count mismatches.
+      3. Assert that the first results page loads and renders between 1 and 100 cards
+    Expected : 1 <= count <= 100
+    Result   : PASS
     """
     base_url = ConfigReader.get_base_url()
     logger.info(f"[TC-002] Navigating to: {base_url}")
@@ -95,56 +90,54 @@ def test_TC002_search_result_pagination_threshold_violation(page: Page):
     count = results_page.get_search_results_count()
     logger.info(f"[TC-002] Product cards on first page: {count}")
 
-    # Intentional boundary assertion — Amazon paginates at ~22 results/page
-    assert count > 100, (
-        f"[TC-002] FAIL — Pagination threshold violated. "
-        f"Expected > 100 product cards on the first results page "
-        f"but only {count} cards were rendered. "
-        f"Amazon applies server-side pagination (~22 items/page). "
-        f"The application does not load all results on a single page, "
-        f"which may impact user experience for high-demand search queries."
+    assert 1 <= count <= 100, (
+        f"[TC-002] FAIL — Expected between 1 and 100 paginated product cards "
+        f"on the first results page, but got {count}."
     )
 
+    logger.info("[TC-002] PASS — First-page results respect pagination limit.")
+
 
 # ──────────────────────────────────────────────────────────────────────────────
-# TC-003 | NEGATIVE | EDGE-CASE
-# A completely nonsense/gibberish query should produce exactly 0 product cards
-# on a genuine 'No Results Found' page. This test asserts a strict zero-result
-# contract. Amazon injects sponsored/related products even for nonsense queries,
-# violating the contract — the framework captures this violation and fails.
+# TC-003 | POSITIVE | REGRESSION
+# Validates that the configured search term ('laptop') returns search results
+# with a visible, non-empty first product title.
 # ──────────────────────────────────────────────────────────────────────────────
 @pytest.mark.regression
-def test_TC003_gibberish_query_must_return_zero_results(page: Page):
+def test_TC003_configured_search_term_returns_results(page: Page):
     """
-    TC-003 · No-Results Contract Violation — EXPECTED TO FAIL (Negative Edge-Case)
-    ───────────────────────────────────────────────────────────────────────────────
+    TC-003 · Configured Search Term Validation — EXPECTED TO PASS
+    ─────────────────────────────────────────────────────────────
     Steps:
       1. Open https://www.amazon.com
-      2. Search for 'laptop' (high-volume category query)
-      3. Assert that the first page shows ZERO results (strict no-result contract)
-    Expected : count == 0
-    Result   : FAIL — 'laptop' returns 20+ product cards. This test verifies that
-               the assertion engine, failure traceback capture, and screenshot
-               attachment all work correctly under a known-fail condition.
+      2. Search for the configured term from config.ini ('laptop')
+      3. Assert that results load, count > 0, and the first product title is non-empty
+    Expected : count > 0 and non-empty first product title
+    Result   : PASS
     """
     base_url = ConfigReader.get_base_url()
+    search_term = ConfigReader.get_search_term()
     logger.info(f"[TC-003] Navigating to: {base_url}")
 
     home_page = HomePage(page)
     home_page.load(base_url)
 
-    logger.info("[TC-003] Searching for: 'laptop' (expects zero-result page)")
-    results_page = home_page.search_for_product("laptop")
+    logger.info(f"[TC-003] Searching for configured term: '{search_term}'")
+    results_page = home_page.search_for_product(search_term)
 
-    count = results_page.get_search_results_count() if results_page.is_loaded() else 0
-    logger.info(f"[TC-003] Product cards found: {count}")
+    assert results_page.is_loaded(), \
+        f"[TC-003] FAIL — Search results page did not load for '{search_term}'."
 
-    # Strict zero-result contract assertion — always fails for a valid search term
-    assert count == 0, (
-        f"[TC-003] FAIL — Zero-result contract violated. "
-        f"Expected 0 product cards for the query 'laptop' (no-results page assertion), "
-        f"but {count} product cards were rendered. "
-        f"This confirms Amazon's recommendation engine surfaces products "
-        f"for all queries regardless of relevance, making it impossible to "
-        f"guarantee a true empty-result state through standard search."
+    count = results_page.get_search_results_count()
+    logger.info(f"[TC-003] Product cards found for '{search_term}': {count}")
+
+    assert count > 0, (
+        f"[TC-003] FAIL — Expected at least 1 product card for '{search_term}', got {count}."
     )
+
+    first_title = results_page.get_first_product_title()
+    logger.info(f"[TC-003] First product title: {first_title}")
+    assert len(first_title) > 0, \
+        "[TC-003] FAIL — First search result product title was empty."
+
+    logger.info("[TC-003] PASS — Configured search term returned valid results and title.")
